@@ -8,12 +8,13 @@ const groups = [
       'src/math/Complex.test.ts',
       'src/math/ComplexFunctions.test.ts',
       'src/math/ComplexFunctions.identities.test.ts',
+      'src/math/ComplexSampler.test.ts',
     ],
   },
   {
-    label: 'New sampling tests',
+    label: 'New advanced function tests',
     color: '\u001b[35m',
-    files: ['src/math/ComplexSampler.test.ts'],
+    files: ['src/math/ComplexFunctions.advanced.test.ts'],
   },
 ]
 
