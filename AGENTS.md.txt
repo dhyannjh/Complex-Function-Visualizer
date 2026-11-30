@@ -1,0 +1,29 @@
+
+# Project: Complex 4D Visualizer
+
+## Objective
+Build an interactive mathematical visualization application for exploring Complex functions(functions with a real and imaginary input and output i.e 2 inputs 2 outputs, hence requiring 4d plotting) through 3D visualizations and a fourth adjustable dimension.
+
+## Development principles
+- Use modular, maintainable architecture.
+- Prioritize mathematical correctness.
+- Keep mathematical computation separate from rendering.
+- Optimize rendering for real-time interaction.
+- Document important mathematical decisions.
+- Avoid unnecessary dependencies.
+- Write tests for mathematical operations.
+
+## Working with Codex
+- Explain your implementation approach before
+  making major architectural changes.
+- Do not rewrite working systems unnecessarily.
+- Make small, independently testable changes.
+- Run relevant tests after modifications.
+- Never delete existing functionality without approval.
+- Do not commit or push changes without my approval.
+
+## Git
+- Preserve existing Git history.
+- Do not force push.
+- Do not amend commits unless explicitly requested.
+- Keep changes focused and reviewable.
