@@ -8,6 +8,7 @@ import {
   GridHelper,
   Mesh,
   MeshStandardMaterial,
+  Material,
   PerspectiveCamera,
   Scene,
   SRGBColorSpace,
@@ -16,7 +17,12 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { exponential, reciprocal, square } from '../../math/ComplexFunctions.ts'
 import { sampleComplexFunction, type ComplexRegion } from '../../math/ComplexSampler.ts'
-import { createSurfaceGeometry, DISPLAY_MAGNITUDE_LIMIT } from './surfaceGeometry.ts'
+import {
+  createSurfaceGeometry,
+  DISPLAY_MAGNITUDE_LIMIT,
+  SURFACE_HEIGHT_SCALE,
+} from './surfaceGeometry.ts'
+import { createOrientationGizmo, createPlotMarkers, syncOrientationCamera } from './sceneGuides.ts'
 import './ComplexSurfaceView.css'
 
 const DOMAIN: ComplexRegion = {
@@ -38,6 +44,10 @@ interface SurfaceStats {
   pointCount: number
   invalidSamples: number
   clippedSamples: number
+}
+
+function disposeMaterials(material: Material | Material[]): void {
+  for (const item of Array.isArray(material) ? material : [material]) item.dispose()
 }
 
 export default function ComplexSurfaceView() {
@@ -77,12 +87,16 @@ export default function ComplexSurfaceView() {
     const scene = new Scene()
     scene.background = new Color('#c8c9c7')
 
+    const plotMarkers = createPlotMarkers()
+    scene.add(plotMarkers.group)
+
     const camera = new PerspectiveCamera(42, 1, 0.1, 100)
-    camera.position.set(5.8, 5.2, 6.8)
-    camera.lookAt(0, 1, 0)
+    camera.up.set(0, 0, 1)
+    camera.position.set(5.8, 6.8, 5.2)
+    camera.lookAt(0, 0, 1)
 
     const controls = new OrbitControls(camera, renderer.domElement)
-    controls.target.set(0, 1, 0)
+    controls.target.set(0, 0, 1)
     controls.enableDamping = true
     controls.dampingFactor = 0.075
     controls.minDistance = 3
@@ -90,12 +104,31 @@ export default function ComplexSurfaceView() {
 
     scene.add(new AmbientLight('#ffffff', 1.25))
     const keyLight = new DirectionalLight('#ffffff', 1.8)
-    keyLight.position.set(-3, 8, 5)
+    keyLight.position.set(-3, 5, 8)
     scene.add(keyLight)
 
     const gridHelper = new GridHelper(4, 40, '#929592', '#b4b6b4')
-    gridHelper.position.y = -0.025
+    gridHelper.rotation.x = Math.PI / 2
+    gridHelper.position.z = -0.025
     scene.add(gridHelper)
+
+    const realHeightGrid = new GridHelper(4, 16, '#a1a3a0', '#d0d1ce')
+    realHeightGrid.scale.z = (DISPLAY_MAGNITUDE_LIMIT * SURFACE_HEIGHT_SCALE) / 4
+    realHeightGrid.position.set(0, -2, DISPLAY_MAGNITUDE_LIMIT * SURFACE_HEIGHT_SCALE / 2)
+    realHeightGrid.material.transparent = true
+    realHeightGrid.material.opacity = 0.72
+    realHeightGrid.material.depthWrite = false
+    scene.add(realHeightGrid)
+
+    const imaginaryHeightGrid = new GridHelper(4, 16, '#a1a3a0', '#d0d1ce')
+    imaginaryHeightGrid.rotation.z = Math.PI / 2
+    imaginaryHeightGrid.scale.z = (DISPLAY_MAGNITUDE_LIMIT * SURFACE_HEIGHT_SCALE) / 4
+    imaginaryHeightGrid.position.set(-2, 0, DISPLAY_MAGNITUDE_LIMIT * SURFACE_HEIGHT_SCALE / 2)
+    imaginaryHeightGrid.material.transparent = true
+    imaginaryHeightGrid.material.opacity = 0.72
+    imaginaryHeightGrid.material.depthWrite = false
+    scene.add(imaginaryHeightGrid)
+
     const axesHelper = new AxesHelper(2.35)
     const axisColors = axesHelper.geometry.getAttribute('color')
     for (let index = 0; index < axisColors.count; index += 1) {
@@ -114,6 +147,8 @@ export default function ComplexSurfaceView() {
     surfaceRef.current = surface
     scene.add(surface)
 
+    const orientation = createOrientationGizmo()
+
     const resizeObserver = new ResizeObserver(() => {
       const width = Math.max(host.clientWidth, 1)
       const height = Math.max(host.clientHeight, 1)
@@ -125,7 +160,24 @@ export default function ComplexSurfaceView() {
 
     renderer.setAnimationLoop(() => {
       controls.update()
+      const width = Math.max(host.clientWidth, 1)
+      const height = Math.max(host.clientHeight, 1)
+      renderer.setScissorTest(false)
+      renderer.setViewport(0, 0, width, height)
       renderer.render(scene, camera)
+
+      syncOrientationCamera(camera, controls.target, orientation.camera)
+      const gizmoSize = 112
+      const gizmoPadding = 12
+      const gizmoX = Math.max(0, width - gizmoSize - gizmoPadding)
+      const gizmoY = Math.max(0, height - gizmoSize - gizmoPadding)
+      renderer.clearDepth()
+      renderer.setScissorTest(true)
+      renderer.setViewport(gizmoX, gizmoY, gizmoSize, gizmoSize)
+      renderer.setScissor(gizmoX, gizmoY, gizmoSize, gizmoSize)
+      renderer.render(orientation.scene, orientation.camera)
+      renderer.setScissorTest(false)
+      renderer.setViewport(0, 0, width, height)
     })
 
     return () => {
@@ -133,6 +185,17 @@ export default function ComplexSurfaceView() {
       resizeObserver.disconnect()
       controls.dispose()
       scene.remove(surface)
+      scene.remove(plotMarkers.group)
+      plotMarkers.dispose()
+      orientation.dispose()
+      gridHelper.geometry.dispose()
+      disposeMaterials(gridHelper.material)
+      axesHelper.geometry.dispose()
+      disposeMaterials(axesHelper.material)
+      realHeightGrid.geometry.dispose()
+      realHeightGrid.material.dispose()
+      imaginaryHeightGrid.geometry.dispose()
+      imaginaryHeightGrid.material.dispose()
       surface.geometry.dispose()
       material.dispose()
       renderer.dispose()
@@ -201,9 +264,6 @@ export default function ComplexSurfaceView() {
           </div>
           <div className="cv3d-canvas-wrap">
             <div ref={hostRef} className="cv3d-canvas" />
-            <div className="cv3d-axis-label cv3d-axis-real">Re(z)</div>
-            <div className="cv3d-axis-label cv3d-axis-imaginary">Im(z)</div>
-            <div className="cv3d-axis-label cv3d-axis-height">|f(z)|</div>
             <div className="cv3d-interaction-hint">Drag to rotate <span>·</span> Scroll to zoom</div>
           </div>
           <div className="cv3d-view-footer">

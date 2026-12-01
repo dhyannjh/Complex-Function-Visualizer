@@ -3,7 +3,7 @@ import type { ComplexSampleGrid } from '../../math/ComplexSampler.ts'
 import { colorForComplexOutput } from './phaseColor.ts'
 
 export const DISPLAY_MAGNITUDE_LIMIT = 8
-const HEIGHT_SCALE = 0.42
+export const SURFACE_HEIGHT_SCALE = 0.42
 
 export interface SurfaceGeometryResult {
   geometry: BufferGeometry
@@ -28,7 +28,7 @@ export function createSurfaceGeometry(grid: ComplexSampleGrid): SurfaceGeometryR
       const sample = grid.samples[rowIndex][columnIndex]
       const offset = vertexIndex * 3
       positions[offset] = sample.input.real
-      positions[offset + 2] = sample.input.imaginary
+      positions[offset + 1] = sample.input.imaginary
 
       if (!sample.valid) {
         invalidSamples += 1
@@ -41,7 +41,7 @@ export function createSurfaceGeometry(grid: ComplexSampleGrid): SurfaceGeometryR
       isValid[vertexIndex] = 1
       const magnitude = sample.output.magnitude()
       if (magnitude > DISPLAY_MAGNITUDE_LIMIT) clippedSamples += 1
-      positions[offset + 1] = Math.min(magnitude, DISPLAY_MAGNITUDE_LIMIT) * HEIGHT_SCALE
+      positions[offset + 2] = Math.min(magnitude, DISPLAY_MAGNITUDE_LIMIT) * SURFACE_HEIGHT_SCALE
 
       const color = colorForComplexOutput(sample.output)
       colors[offset] = color.r
@@ -63,8 +63,8 @@ export function createSurfaceGeometry(grid: ComplexSampleGrid): SurfaceGeometryR
       const bottomRight = bottomLeft + 1
 
       // Winding is chosen so an ordinary flat grid faces upward (+Y).
-      addTriangleIfValid(topLeft, bottomLeft, topRight)
-      addTriangleIfValid(topRight, bottomLeft, bottomRight)
+      addTriangleIfValid(topLeft, topRight, bottomLeft)
+      addTriangleIfValid(topRight, bottomRight, bottomLeft)
     }
   }
 
