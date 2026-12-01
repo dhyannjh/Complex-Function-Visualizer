@@ -71,11 +71,11 @@ export default function ComplexSurfaceView() {
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75))
     renderer.outputColorSpace = SRGBColorSpace
-    renderer.setClearColor('#0b1020', 1)
+    renderer.setClearColor('#c8c9c7', 1)
     host.appendChild(renderer.domElement)
 
     const scene = new Scene()
-    scene.background = new Color('#0b1020')
+    scene.background = new Color('#c8c9c7')
 
     const camera = new PerspectiveCamera(42, 1, 0.1, 100)
     camera.position.set(5.8, 5.2, 6.8)
@@ -88,15 +88,21 @@ export default function ComplexSurfaceView() {
     controls.minDistance = 3
     controls.maxDistance = 22
 
-    scene.add(new AmbientLight('#dce8ff', 1.4))
-    const keyLight = new DirectionalLight('#ffffff', 2.4)
+    scene.add(new AmbientLight('#ffffff', 1.25))
+    const keyLight = new DirectionalLight('#ffffff', 1.8)
     keyLight.position.set(-3, 8, 5)
     scene.add(keyLight)
 
-    const gridHelper = new GridHelper(4, 40, '#53627e', '#263149')
+    const gridHelper = new GridHelper(4, 40, '#929592', '#b4b6b4')
     gridHelper.position.y = -0.025
     scene.add(gridHelper)
-    scene.add(new AxesHelper(2.35))
+    const axesHelper = new AxesHelper(2.35)
+    const axisColors = axesHelper.geometry.getAttribute('color')
+    for (let index = 0; index < axisColors.count; index += 1) {
+      axisColors.setXYZ(index, 0.38, 0.39, 0.38)
+    }
+    axisColors.needsUpdate = true
+    scene.add(axesHelper)
 
     const material = new MeshStandardMaterial({
       vertexColors: true,

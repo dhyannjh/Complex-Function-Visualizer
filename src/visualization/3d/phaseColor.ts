@@ -1,7 +1,7 @@
 import { Color } from 'three'
 import { Complex } from '../../math/Complex.ts'
 
-const ZERO_OUTPUT_COLOR = new Color('#8993a8')
+const ZERO_OUTPUT_COLOR = new Color('#858684')
 
 /** Maps complex phase around a cyclic hue wheel; zero gets a neutral color. */
 export function colorForComplexOutput(value: Complex): Color {
