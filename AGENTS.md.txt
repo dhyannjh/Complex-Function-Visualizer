@@ -12,6 +12,7 @@ Build an interactive mathematical visualization application for exploring Comple
 - Document important mathematical decisions.
 - Avoid unnecessary dependencies.
 - Write tests for mathematical operations.
+- the user should be able to run all the tests by running “npm test” in bash. All old tests and new test are to be separated by colour.
 
 ## Working with Codex
 - Explain your implementation approach before
