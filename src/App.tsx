@@ -1,5 +1,5 @@
-import ComplexSurfaceView from './visualization/3d/ComplexSurfaceView.tsx'
+import ComplexSliceView from './4D Slice Visualization/ComplexSliceView.tsx'
 
 export default function App() {
-  return <ComplexSurfaceView />
+  return <ComplexSliceView />
 }
