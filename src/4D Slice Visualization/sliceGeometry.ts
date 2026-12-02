@@ -21,8 +21,10 @@ export interface SliceGeometryResult {
 export function createSliceGeometry(
   fn: ComplexFunction,
   imaginaryInput: number,
-  sampleCount = 161,
+  realMin = -2,
+  realMax = 2,
 ): SliceGeometryResult {
+  const sampleCount = Math.min(2001, Math.max(2, Math.ceil((realMax - realMin) * 40) + 1))
   const samples: SliceSample[] = []
   const positions: number[] = []
   const colors: number[] = []
@@ -31,7 +33,7 @@ export function createSliceGeometry(
   let previousValidIndex = -1
 
   for (let index = 0; index < sampleCount; index += 1) {
-    const realInput = -2 + (4 * index) / (sampleCount - 1)
+    const realInput = realMin + ((realMax - realMin) * index) / (sampleCount - 1)
     let output: Complex | null = null
 
     try {
