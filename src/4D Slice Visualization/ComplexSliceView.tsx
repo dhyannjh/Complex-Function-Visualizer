@@ -4,10 +4,13 @@ import {
   BufferGeometry,
   CanvasTexture,
   Color,
+  DoubleSide,
   Float32BufferAttribute,
   Group,
   LineBasicMaterial,
   LineSegments,
+  Mesh,
+  MeshBasicMaterial,
   Points,
   PointsMaterial,
   PerspectiveCamera,
@@ -21,13 +24,13 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { exponential, reciprocal, square } from '../math/ComplexFunctions.ts'
 import type { ComplexFunction } from '../math/ComplexSampler.ts'
-import { createSliceGeometry } from './sliceGeometry.ts'
+import { createSliceGeometry, createSweptSurfaceGeometry } from './sliceGeometry.ts'
 import './ComplexSliceView.css'
 
 const REAL_MIN = -10
 const REAL_MAX = 10
-const IMAGINARY_MIN = -2
-const IMAGINARY_MAX = 2
+const IMAGINARY_MIN = -20
+const IMAGINARY_MAX = 20
 const OUTPUT_LIMIT = 10
 const SLICE_STEP = 0.05
 const INPUT_BOUND_LIMIT = 100
@@ -63,11 +66,9 @@ function createCoordinateGuides(realMin: number, realMax: number): { group: Grou
   const realOutputGridPositions: number[] = []
   const imaginaryOutputGridPositions: number[] = []
   const tickPositions: number[] = []
-  const axisPositions = [
-    realMin, 0, 0, realMax, 0, 0,
-    0, -OUTPUT_LIMIT, 0, 0, OUTPUT_LIMIT, 0,
-    0, 0, -OUTPUT_LIMIT, 0, 0, OUTPUT_LIMIT,
-  ]
+  const realInputAxisPositions = [realMin, 0, 0, realMax, 0, 0]
+  const realOutputAxisPositions = [0, -OUTPUT_LIMIT, 0, 0, OUTPUT_LIMIT, 0]
+  const imaginaryOutputAxisPositions = [0, 0, -OUTPUT_LIMIT, 0, 0, OUTPUT_LIMIT]
   const realGridCoordinates = [realMin]
   for (let value = Math.ceil(realMin); value < realMax; value += 1) {
     if (value > realMin) realGridCoordinates.push(value)
@@ -102,19 +103,24 @@ function createCoordinateGuides(realMin: number, realMax: number): { group: Grou
   const addGridDirection = (positions: number[], color: string) => {
     const geometry = new BufferGeometry()
     geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
-    const material = new LineBasicMaterial({ color, transparent: true, opacity: 0.52 })
+    const material = new LineBasicMaterial({ color, transparent: true, opacity: 0.1 })
     group.add(new LineSegments(geometry, material))
   }
   addGridDirection(realInputGridPositions, '#d9782d')
   addGridDirection(imaginaryOutputGridPositions, '#c2c4c0')
   addGridDirection(realOutputGridPositions, '#414340')
 
-  const axisGeometry = new BufferGeometry()
-  axisGeometry.setAttribute('position', new Float32BufferAttribute(axisPositions, 3))
-  const axisMaterial = new LineBasicMaterial({ color: '#000000' })
-  const axes = new LineSegments(axisGeometry, axisMaterial)
-  axes.renderOrder = 2
-  group.add(axes)
+  const addAxis = (positions: number[], color: string) => {
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
+    const material = new LineBasicMaterial({ color })
+    const axis = new LineSegments(geometry, material)
+    axis.renderOrder = 2
+    group.add(axis)
+  }
+  addAxis(realInputAxisPositions, '#d9782d')
+  addAxis(realOutputAxisPositions, '#000000')
+  addAxis(imaginaryOutputAxisPositions, '#000000')
 
   const tickGeometry = new BufferGeometry()
   tickGeometry.setAttribute('position', new Float32BufferAttribute(tickPositions, 3))
@@ -162,6 +168,7 @@ function createCoordinateGuides(realMin: number, realMax: number): { group: Grou
 export default function ComplexSliceView() {
   const hostRef = useRef<HTMLDivElement>(null)
   const lineRef = useRef<LineSegments | null>(null)
+  const surfaceRef = useRef<Mesh | null>(null)
   const sceneRef = useRef<Scene | null>(null)
   const cameraRef = useRef<PerspectiveCamera | null>(null)
   const controlsRef = useRef<OrbitControls | null>(null)
@@ -177,6 +184,10 @@ export default function ComplexSliceView() {
   const [boundsError, setBoundsError] = useState('')
   const fn = FUNCTIONS.find((item) => item.id === functionId)?.evaluate ?? square
   const result = useMemo(() => createSliceGeometry(fn, imaginaryInput, realMin, realMax), [fn, imaginaryInput, realMin, realMax])
+  const sweptSurface = useMemo(
+    () => createSweptSurfaceGeometry(fn, realMin, realMax, IMAGINARY_MIN, IMAGINARY_MAX, OUTPUT_LIMIT),
+    [fn, realMin, realMax],
+  )
   const invalidCount = result.invalidCount
   const clippedCount = result.samples.reduce((count, sample) => {
     if (!sample.output) return count
@@ -243,8 +254,20 @@ export default function ComplexSliceView() {
     guidesRef.current = guides
     guideBoundsRef.current = { min: realMin, max: realMax }
     scene.add(guides.group)
+    const surfaceMaterial = new MeshBasicMaterial({
+      color: '#c2c4c0',
+      transparent: true,
+      opacity: 0.3,
+      side: DoubleSide,
+      depthWrite: false,
+    })
+    const surface = new Mesh(sweptSurface.geometry, surfaceMaterial)
+    surface.renderOrder = 1
+    surfaceRef.current = surface
+    scene.add(surface)
     const plotMaterial = new LineBasicMaterial({ vertexColors: true, linewidth: 2 })
     const plot = new LineSegments(result.geometry, plotMaterial)
+    plot.renderOrder = 2
     lineRef.current = plot
     scene.add(plot)
 
@@ -266,6 +289,7 @@ export default function ComplexSliceView() {
       resizeObserver.disconnect()
       controls.dispose()
       scene.remove(plot)
+      scene.remove(surface)
       scene.remove(guides.group)
       guides.dispose()
       sceneRef.current = null
@@ -275,9 +299,12 @@ export default function ComplexSliceView() {
       guideBoundsRef.current = null
       plot.geometry.dispose()
       plotMaterial.dispose()
+      surface.geometry.dispose()
+      surfaceMaterial.dispose()
       renderer.dispose()
       renderer.domElement.remove()
       lineRef.current = null
+      surfaceRef.current = null
     }
     // The scene is created once; the sampled line is replaced by the effect below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -320,6 +347,15 @@ export default function ComplexSliceView() {
     line.geometry = result.geometry
     previous.dispose()
   }, [result])
+
+  useEffect(() => {
+    const surface = surfaceRef.current
+    if (!surface) return
+    const previous = surface.geometry
+    if (previous === sweptSurface.geometry) return
+    surface.geometry = sweptSurface.geometry
+    previous.dispose()
+  }, [sweptSurface])
 
   return (
     <main className="slice-app">
@@ -397,7 +433,8 @@ export default function ComplexSliceView() {
           <section className="slice-inspector-section">
             <p className="slice-eyebrow">Input slice</p>
             <h2>Hold Im z constant</h2>
-            <p className="slice-description">The slider selects one horizontal line in the complex input plane. Each point on that line maps to a point in the output plane.</p>
+            <p className="slice-description">The slider selects one line at fixed Im z. The translucent sheet sweeps those curves across Im z ∈ [{IMAGINARY_MIN}, {IMAGINARY_MAX}].</p>
+            <p className="slice-description">The sheet is clipped to the displayed output bounds, Re f(z) and Im f(z) ∈ [−{OUTPUT_LIMIT}, {OUTPUT_LIMIT}].</p>
             <div className="slice-mapping-row"><span>Horizontal axis</span><code>Re z = x</code></div>
             <div className="slice-mapping-row"><span>Second axis</span><code>Re f(z)</code></div>
             <div className="slice-mapping-row"><span>Third axis</span><code>Im f(z)</code></div>

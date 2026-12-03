@@ -2,8 +2,16 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Complex } from './Complex.ts'
 import {
+  argument,
   cosine,
   exponential,
+  hyperbolicCosine,
+  hyperbolicSine,
+  hyperbolicTangent,
+  inverseCosine,
+  inverseSine,
+  inverseTangent,
+  magnitude,
   naturalLogarithm,
   sine,
   squareRoot,
@@ -119,4 +127,58 @@ test('logarithm magnitude calculation remains finite for large finite components
   const result = naturalLogarithm(new Complex(1e308, 1e308))
   assert.ok(Number.isFinite(result.real))
   close(result.real, Math.log(1e308) + Math.log(Math.sqrt(2)))
+})
+
+test('hyperbolic sine and cosine use the standard complex identities', () => {
+  closeComplex(hyperbolicSine(new Complex(0, 0)), new Complex(0, 0))
+  closeComplex(hyperbolicSine(new Complex(0, 1)), new Complex(0, Math.sin(1)))
+  closeComplex(hyperbolicSine(new Complex(1, 0)), new Complex(Math.sinh(1), 0))
+  closeComplex(hyperbolicCosine(new Complex(0, 0)), new Complex(1, 0))
+  closeComplex(hyperbolicCosine(new Complex(0, Math.PI)), new Complex(-1, 0))
+  closeComplex(hyperbolicCosine(new Complex(1, 0)), new Complex(Math.cosh(1), 0))
+})
+
+test('hyperbolic tangent handles ordinary, large, and pole inputs', () => {
+  closeComplex(hyperbolicTangent(new Complex(0, 0)), new Complex(0, 0))
+  closeComplex(hyperbolicTangent(new Complex(0, 1)), new Complex(0, Math.tan(1)))
+  closeComplex(hyperbolicTangent(new Complex(400, 0)), new Complex(1, 0))
+  closeComplex(hyperbolicTangent(new Complex(-400, 0.3)), new Complex(-1, 0))
+  assert.throws(() => hyperbolicTangent(new Complex(0, Math.PI / 2)), /imaginary-axis poles/)
+})
+
+test('inverse trigonometric functions use their principal values', () => {
+  closeComplex(inverseSine(new Complex(0, 0)), new Complex(0, 0))
+  closeComplex(inverseSine(new Complex(1, 0)), new Complex(Math.PI / 2, 0))
+  closeComplex(inverseSine(new Complex(0, 1)), new Complex(0, Math.asinh(1)))
+  closeComplex(inverseCosine(new Complex(1, 0)), new Complex(0, 0))
+  closeComplex(inverseCosine(new Complex(0, 0)), new Complex(Math.PI / 2, 0))
+  closeComplex(inverseCosine(new Complex(-1, 0)), new Complex(Math.PI, 0))
+  closeComplex(inverseTangent(new Complex(0, 0)), new Complex(0, 0))
+  closeComplex(inverseTangent(new Complex(1, 0)), new Complex(Math.PI / 4, 0))
+  assert.throws(() => inverseTangent(new Complex(0, 1)), /Cannot divide by zero/)
+})
+
+test('inverse trigonometric functions round-trip away from their branch cuts', () => {
+  for (const z of [new Complex(0.2, 0.3), new Complex(-0.4, 0.1), new Complex(1.2, 0.4)]) {
+    closeComplex(sine(inverseSine(z)), z, 1e-9)
+    closeComplex(cosine(inverseCosine(z)), z, 1e-9)
+    closeComplex(tangent(inverseTangent(z)), z, 1e-9)
+  }
+})
+
+test('principal arcsine selects opposite boundary values on the positive real cut', () => {
+  const epsilon = 1e-8
+  const above = inverseSine(new Complex(2, epsilon))
+  const below = inverseSine(new Complex(2, -epsilon))
+  close(above.real, Math.PI / 2, epsilon)
+  close(below.real, Math.PI / 2, epsilon)
+  assert.ok(above.imaginary > 0)
+  assert.ok(below.imaginary < 0)
+})
+
+test('magnitude and argument return real-valued Complex results', () => {
+  closeComplex(magnitude(new Complex(3, 4)), new Complex(5, 0))
+  closeComplex(argument(new Complex(0, 1)), new Complex(Math.PI / 2, 0))
+  closeComplex(argument(new Complex(-1, 0)), new Complex(Math.PI, 0))
+  assert.throws(() => argument(new Complex(0, 0)), /argument of zero is undefined/)
 })

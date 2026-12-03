@@ -32,6 +32,22 @@ export function cosine(z: Complex): Complex {
   )
 }
 
+/** Computes sinh(x + iy) = sinh(x)cos(y) + i cosh(x)sin(y). */
+export function hyperbolicSine(z: Complex): Complex {
+  return new Complex(
+    Math.sinh(z.real) * Math.cos(z.imaginary),
+    Math.cosh(z.real) * Math.sin(z.imaginary),
+  )
+}
+
+/** Computes cosh(x + iy) = cosh(x)cos(y) + i sinh(x)sin(y). */
+export function hyperbolicCosine(z: Complex): Complex {
+  return new Complex(
+    Math.cosh(z.real) * Math.cos(z.imaginary),
+    Math.sinh(z.real) * Math.sin(z.imaginary),
+  )
+}
+
 /**
  * Computes tan(z) = sin(z) / cos(z). Real-axis poles are detected with a small
  * floating-point tolerance because Math.cos(pi / 2) is not exactly zero.
@@ -64,6 +80,33 @@ export function tangent(z: Complex): Complex {
   }
 
   return sine(z).divide(cosine(z))
+}
+
+/**
+ * Computes tanh(z). The scaled double-angle form avoids overflow for large
+ * real parts; poles on the imaginary axis are detected within roundoff.
+ */
+export function hyperbolicTangent(z: Complex): Complex {
+  if (z.real === 0) {
+    const nearestPoleIndex = Math.round((z.imaginary - Math.PI / 2) / Math.PI)
+    const nearestPole = Math.PI / 2 + nearestPoleIndex * Math.PI
+    const poleTolerance = 4 * Number.EPSILON * Math.max(1, Math.abs(z.imaginary))
+    if (Math.abs(z.imaginary - nearestPole) <= poleTolerance) {
+      throw new RangeError('Hyperbolic tangent is undefined at its imaginary-axis poles.')
+    }
+  }
+
+  if (Math.abs(z.real) > 20) {
+    const decay = Math.exp(-2 * Math.abs(z.real))
+    const decaySquared = decay * decay
+    const denominator = 1 + decaySquared + 2 * decay * Math.cos(2 * z.imaginary)
+    return new Complex(
+      (Math.sign(z.real) * (1 - decaySquared)) / denominator,
+      (2 * decay * Math.sin(2 * z.imaginary)) / denominator,
+    )
+  }
+
+  return hyperbolicSine(z).divide(hyperbolicCosine(z))
 }
 
 /**
@@ -107,6 +150,39 @@ export function squareRoot(z: Complex): Complex {
   const imaginaryMagnitude = rootMagnitude * Math.sqrt((1 - normalizedReal) / 2)
   const imaginary = Math.sign(z.imaginary) * imaginaryMagnitude
   return new Complex(Math.abs(z.imaginary) / (2 * imaginaryMagnitude), imaginary)
+}
+
+/** Principal arcsine, cut along the real-axis rays (-∞, -1] and [1, ∞). */
+export function inverseSine(z: Complex): Complex {
+  const one = new Complex(1, 0)
+  const imaginaryUnit = new Complex(0, 1)
+  const root = squareRoot(one.subtract(z.multiply(z)))
+  return new Complex(0, -1).multiply(naturalLogarithm(root.add(imaginaryUnit.multiply(z))))
+}
+
+/** Principal arccosine, defined as pi/2 minus the principal arcsine. */
+export function inverseCosine(z: Complex): Complex {
+  return new Complex(Math.PI / 2, 0).subtract(inverseSine(z))
+}
+
+/**
+ * Principal arctangent. Its cuts run along the imaginary axis from ±i outward;
+ * the principal logarithm determines the side values on those cuts.
+ */
+export function inverseTangent(z: Complex): Complex {
+  const imaginaryUnit = new Complex(0, 1)
+  const ratio = imaginaryUnit.add(z).divide(imaginaryUnit.subtract(z))
+  return imaginaryUnit.multiply(naturalLogarithm(ratio)).multiply(new Complex(0.5, 0))
+}
+
+/** Returns the complex magnitude as a real-valued Complex result. */
+export function magnitude(z: Complex): Complex {
+  return new Complex(z.magnitude(), 0)
+}
+
+/** Returns the principal argument as a real-valued Complex result. */
+export function argument(z: Complex): Complex {
+  return new Complex(z.argument(), 0)
 }
 
 /** Returns 1/z, using Complex's existing division and zero check. */

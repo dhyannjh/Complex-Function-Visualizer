@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "test": "node scripts/run-tests.mjs",
+    "parser:try": "node --experimental-strip-types src/parser/cli.ts",
     "lint": "oxlint",
     "preview": "vite preview"
   },

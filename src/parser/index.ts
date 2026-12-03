@@ -1,0 +1,5 @@
+export { compileComplexExpression, parseComplexFunction, ExpressionSyntaxError } from './Parser.ts'
+export type { CompiledComplexExpression } from './Parser.ts'
+export type { BinaryOperator, ExpressionNode, UnaryOperator } from './ast.ts'
+export { tokenizeExpression } from './tokenizer.ts'
+export type { Token, TokenKind } from './tokenizer.ts'

@@ -16,6 +16,11 @@ const groups = [
     color: '\u001b[35m',
     files: ['src/math/ComplexFunctions.advanced.test.ts'],
   },
+  {
+    label: 'Expression parser tests',
+    color: '\u001b[36m',
+    files: ['src/parser/Parser.test.ts'],
+  },
 ]
 
 const reset = '\u001b[0m'
