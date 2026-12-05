@@ -1,7 +1,8 @@
 # Complex Function Visualizer
 
 An interactive project for exploring complex-valued functions through mathematical computation and 3D visualization. The project currently includes a slice-based visualizer and a standalone expression parser playground.
-<img width="1797" height="882" alt="Screenshot 2026-12-03 211105" src="https://github.com/user-attachments/assets/fcf8b67f-e103-44ac-9501-9eec3f29225e" />
+<img width="1842" height="890" alt="Screenshot 2026-12-05 155057" src="https://github.com/user-attachments/assets/2b7977b4-eb97-4db8-91e8-1c92b715d9df" />
+
 ## Project goal
 
 The final goal is **a downloadable desktop app that allows people to solve and evaluate complex problems and visualize complex functions in multiple different graphing techniques.**
