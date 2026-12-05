@@ -21,6 +21,11 @@ const groups = [
     color: '\u001b[36m',
     files: ['src/parser/Parser.test.ts'],
   },
+  {
+    label: 'Slice visualization tests',
+    color: '\u001b[33m',
+    files: ['src/4D Slice Visualization/sliceGeometry.test.ts'],
+  },
 ]
 
 const reset = '\u001b[0m'

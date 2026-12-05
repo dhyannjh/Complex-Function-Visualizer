@@ -11,8 +11,6 @@ import {
   LineSegments,
   Mesh,
   MeshBasicMaterial,
-  Points,
-  PointsMaterial,
   PerspectiveCamera,
   Scene,
   SRGBColorSpace,
@@ -22,8 +20,8 @@ import {
   WebGLRenderer,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { exponential, reciprocal, square } from '../math/ComplexFunctions.ts'
 import type { ComplexFunction } from '../math/ComplexSampler.ts'
+import { parseComplexFunction } from '../parser/index.ts'
 import { createSliceGeometry, createSweptSurfaceGeometry } from './sliceGeometry.ts'
 import './ComplexSliceView.css'
 
@@ -34,12 +32,6 @@ const IMAGINARY_MAX = 20
 const OUTPUT_LIMIT = 10
 const SLICE_STEP = 0.05
 const INPUT_BOUND_LIMIT = 100
-const FUNCTIONS: { id: string; label: string; evaluate: ComplexFunction }[] = [
-  { id: 'square', label: 'z²', evaluate: square },
-  { id: 'exponential', label: 'eᶻ', evaluate: exponential },
-  { id: 'reciprocal', label: '1/z', evaluate: reciprocal },
-]
-
 function createAxisLabel(text: string, position: Vector3, scale = 0.72, color = '#4d504d'): Sprite {
   const canvas = document.createElement('canvas')
   canvas.width = 160
@@ -60,55 +52,35 @@ function createAxisLabel(text: string, position: Vector3, scale = 0.72, color = 
   return sprite
 }
 
-function createCoordinateGuides(realMin: number, realMax: number): { group: Group; dispose: () => void } {
+function createCoordinateGuides(realMin: number, realMax: number, showGrid: boolean): { group: Group; dispose: () => void } {
   const group = new Group()
-  const realInputGridPositions: number[] = []
-  const realOutputGridPositions: number[] = []
-  const imaginaryOutputGridPositions: number[] = []
   const tickPositions: number[] = []
   const realInputAxisPositions = [realMin, 0, 0, realMax, 0, 0]
   const realOutputAxisPositions = [0, -OUTPUT_LIMIT, 0, 0, OUTPUT_LIMIT, 0]
   const imaginaryOutputAxisPositions = [0, 0, -OUTPUT_LIMIT, 0, 0, OUTPUT_LIMIT]
-  const realGridCoordinates = [realMin]
-  for (let value = Math.ceil(realMin); value < realMax; value += 1) {
-    if (value > realMin) realGridCoordinates.push(value)
-  }
-  if (realMax !== realMin) realGridCoordinates.push(realMax)
-  // Draw a lattice through the volume, not just a single floor grid.
-  for (let y = -OUTPUT_LIMIT; y <= OUTPUT_LIMIT; y += 1) {
-    for (let z = -OUTPUT_LIMIT; z <= OUTPUT_LIMIT; z += 1) {
-      realInputGridPositions.push(realMin, y, z, realMax, y, z)
+  if (showGrid) {
+    const gridPositions: number[] = []
+    const firstRealGrid = Math.ceil(realMin / 2) * 2
+    for (let value = firstRealGrid; value <= realMax; value += 2) {
+      if (value !== 0) gridPositions.push(value, -OUTPUT_LIMIT, 0, value, OUTPUT_LIMIT, 0)
     }
-  }
-  for (const x of realGridCoordinates) {
-    for (let z = -OUTPUT_LIMIT; z <= OUTPUT_LIMIT; z += 1) {
-      realOutputGridPositions.push(x, -OUTPUT_LIMIT, z, x, OUTPUT_LIMIT, z)
+    for (let value = -OUTPUT_LIMIT; value <= OUTPUT_LIMIT; value += 2) {
+      if (value !== 0) gridPositions.push(realMin, value, 0, realMax, value, 0)
     }
-    for (let y = -OUTPUT_LIMIT; y <= OUTPUT_LIMIT; y += 1) {
-      imaginaryOutputGridPositions.push(x, y, -OUTPUT_LIMIT, x, y, OUTPUT_LIMIT)
-    }
+    const gridGeometry = new BufferGeometry()
+    gridGeometry.setAttribute('position', new Float32BufferAttribute(gridPositions, 3))
+    const gridMaterial = new LineBasicMaterial({ color: '#aeb1ae', transparent: true, opacity: 0.16 })
+    group.add(new LineSegments(gridGeometry, gridMaterial))
   }
 
-  for (let value = Math.ceil(realMin); value <= Math.floor(realMax); value += 1) {
-    tickPositions.push(value, -0.12, 0, value, 0.12, 0)
-    group.add(createAxisLabel(String(value), new Vector3(value, -0.34, 0.08), 0.28))
+  for (let value = Math.ceil(realMin / 2) * 2; value <= Math.floor(realMax / 2) * 2; value += 2) {
+    tickPositions.push(value, -0.14, 0, value, 0.14, 0)
+    group.add(createAxisLabel(String(value), new Vector3(value, -0.38, 0.08), 0.28))
   }
-  for (let value = -OUTPUT_LIMIT; value <= OUTPUT_LIMIT; value += 1) {
-    tickPositions.push(-0.12, value, 0, 0.12, value, 0)
-    tickPositions.push(-0.12, 0, value, 0.12, 0, value)
-    group.add(createAxisLabel(String(value), new Vector3(-0.34, value, 0.08), 0.28))
-    group.add(createAxisLabel(`${value}i`, new Vector3(0.34, 0.1, value), 0.31))
+  for (let value = -OUTPUT_LIMIT; value <= OUTPUT_LIMIT; value += 2) {
+    tickPositions.push(-0.14, value, 0, 0.14, value, 0)
+    group.add(createAxisLabel(String(value), new Vector3(-0.38, value, 0.08), 0.28))
   }
-
-  const addGridDirection = (positions: number[], color: string) => {
-    const geometry = new BufferGeometry()
-    geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
-    const material = new LineBasicMaterial({ color, transparent: true, opacity: 0.1 })
-    group.add(new LineSegments(geometry, material))
-  }
-  addGridDirection(realInputGridPositions, '#d9782d')
-  addGridDirection(imaginaryOutputGridPositions, '#c2c4c0')
-  addGridDirection(realOutputGridPositions, '#414340')
 
   const addAxis = (positions: number[], color: string) => {
     const geometry = new BufferGeometry()
@@ -119,24 +91,13 @@ function createCoordinateGuides(realMin: number, realMax: number): { group: Grou
     group.add(axis)
   }
   addAxis(realInputAxisPositions, '#d9782d')
-  addAxis(realOutputAxisPositions, '#000000')
-  addAxis(imaginaryOutputAxisPositions, '#000000')
+  addAxis(realOutputAxisPositions, '#373a37')
+  addAxis(imaginaryOutputAxisPositions, '#777b77')
 
   const tickGeometry = new BufferGeometry()
   tickGeometry.setAttribute('position', new Float32BufferAttribute(tickPositions, 3))
   const tickMaterial = new LineBasicMaterial({ color: '#727571' })
   group.add(new LineSegments(tickGeometry, tickMaterial))
-
-  const cornerPositions: number[] = []
-  for (const x of [realMin, realMax]) {
-    for (const y of [-OUTPUT_LIMIT, OUTPUT_LIMIT]) {
-      for (const z of [-OUTPUT_LIMIT, OUTPUT_LIMIT]) cornerPositions.push(x, y, z)
-    }
-  }
-  const cornerGeometry = new BufferGeometry()
-  cornerGeometry.setAttribute('position', new Float32BufferAttribute(cornerPositions, 3))
-  const cornerMaterial = new PointsMaterial({ color: '#777a77', size: 5, sizeAttenuation: false })
-  group.add(new Points(cornerGeometry, cornerMaterial))
 
   const axisLabels = [
     createAxisLabel('Re z', new Vector3(realMax + 0.55, -0.08, 0.1), 0.55, '#d9782d'),
@@ -149,7 +110,7 @@ function createCoordinateGuides(realMin: number, realMax: number): { group: Grou
     group,
     dispose: () => {
       for (const child of group.children) {
-        if (child instanceof LineSegments || child instanceof Points) {
+        if (child instanceof LineSegments) {
           child.geometry.dispose()
           const material = child.material
           if (Array.isArray(material)) material.forEach((item) => item.dispose())
@@ -173,8 +134,12 @@ export default function ComplexSliceView() {
   const cameraRef = useRef<PerspectiveCamera | null>(null)
   const controlsRef = useRef<OrbitControls | null>(null)
   const guidesRef = useRef<ReturnType<typeof createCoordinateGuides> | null>(null)
-  const guideBoundsRef = useRef<{ min: number; max: number } | null>(null)
-  const [functionId, setFunctionId] = useState('square')
+  const guideBoundsRef = useRef<{ min: number; max: number; showGrid: boolean } | null>(null)
+  const [expressionDraft, setExpressionDraft] = useState('z^2')
+  const [activeExpression, setActiveExpression] = useState('z^2')
+  const [expressionError, setExpressionError] = useState('')
+  const [showGrid, setShowGrid] = useState(true)
+  const [showSurface, setShowSurface] = useState(true)
   const [imaginaryInput, setImaginaryInput] = useState(0)
   const [imaginaryDraft, setImaginaryDraft] = useState('0.00')
   const [realMin, setRealMin] = useState(REAL_MIN)
@@ -182,7 +147,7 @@ export default function ComplexSliceView() {
   const [realMinDraft, setRealMinDraft] = useState(String(REAL_MIN))
   const [realMaxDraft, setRealMaxDraft] = useState(String(REAL_MAX))
   const [boundsError, setBoundsError] = useState('')
-  const fn = FUNCTIONS.find((item) => item.id === functionId)?.evaluate ?? square
+  const [fn, setFn] = useState<ComplexFunction>(() => parseComplexFunction('z^2'))
   const result = useMemo(() => createSliceGeometry(fn, imaginaryInput, realMin, realMax), [fn, imaginaryInput, realMin, realMax])
   const sweptSurface = useMemo(
     () => createSweptSurfaceGeometry(fn, realMin, realMax, IMAGINARY_MIN, IMAGINARY_MAX, OUTPUT_LIMIT),
@@ -250,9 +215,9 @@ export default function ComplexSliceView() {
     controlsRef.current = controls
 
     scene.add(new AmbientLight('#ffffff', 1.35))
-    const guides = createCoordinateGuides(realMin, realMax)
+    const guides = createCoordinateGuides(realMin, realMax, showGrid)
     guidesRef.current = guides
-    guideBoundsRef.current = { min: realMin, max: realMax }
+    guideBoundsRef.current = { min: realMin, max: realMax, showGrid }
     scene.add(guides.group)
     const surfaceMaterial = new MeshBasicMaterial({
       color: '#c2c4c0',
@@ -314,17 +279,18 @@ export default function ComplexSliceView() {
     const scene = sceneRef.current
     const previous = guidesRef.current
     const previousBounds = guideBoundsRef.current
-    if (!scene || !previous || (previousBounds?.min === realMin && previousBounds.max === realMax)) return
+    if (!scene || !previous || (previousBounds?.min === realMin && previousBounds.max === realMax && previousBounds.showGrid === showGrid)) return
+    const boundsChanged = previousBounds?.min !== realMin || previousBounds.max !== realMax
     scene.remove(previous.group)
     previous.dispose()
-    const next = createCoordinateGuides(realMin, realMax)
+    const next = createCoordinateGuides(realMin, realMax, showGrid)
     scene.add(next.group)
     guidesRef.current = next
-    guideBoundsRef.current = { min: realMin, max: realMax }
+    guideBoundsRef.current = { min: realMin, max: realMax, showGrid }
 
     const camera = cameraRef.current
     const controls = controlsRef.current
-    if (camera && controls) {
+    if (boundsChanged && camera && controls) {
       const center = (realMin + realMax) / 2
       const span = Math.max(realMax - realMin, OUTPUT_LIMIT * 2)
       const distance = span * 0.8
@@ -337,7 +303,7 @@ export default function ComplexSliceView() {
       controls.maxDistance = Math.max(22, distance * 3)
       controls.update()
     }
-  }, [realMin, realMax])
+  }, [realMin, realMax, showGrid])
 
   useEffect(() => {
     const line = lineRef.current
@@ -357,119 +323,57 @@ export default function ComplexSliceView() {
     previous.dispose()
   }, [sweptSurface])
 
+  useEffect(() => {
+    if (surfaceRef.current) surfaceRef.current.visible = showSurface
+  }, [showSurface])
+
+  function selectExpression(expression: string) {
+    setExpressionDraft(expression)
+    try {
+      const nextFunction = parseComplexFunction(expression)
+      setFn(() => nextFunction)
+      setActiveExpression(expression)
+      setExpressionError('')
+    } catch (error) {
+      setExpressionError(error instanceof Error ? error.message : 'Could not parse this expression.')
+    }
+  }
+
   return (
     <main className="slice-app">
       <header className="slice-header">
-        <div className="slice-brand">
-          <span className="slice-brand-mark" aria-hidden="true">ℂ</span>
-          <div><p className="slice-eyebrow">Interactive mathematics</p><h1>Complex Function Visualizer</h1></div>
-        </div>
-        <div className="slice-controls">
-          <label className="slice-control">
-            <span>Function</span>
-            <select value={functionId} onChange={(event) => setFunctionId(event.target.value)}>
-              {FUNCTIONS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-            </select>
-          </label>
-          <label className="slice-control slice-slider">
-            <span>Fixed imaginary input <strong>{imaginaryInput.toFixed(2)}i</strong></span>
-            <input
-              type="range"
-              min={IMAGINARY_MIN}
-              max={IMAGINARY_MAX}
-              step={SLICE_STEP}
-              value={imaginaryInput}
-              onChange={(event) => {
-                const next = Number(event.target.value)
-                setImaginaryInput(next)
-                setImaginaryDraft(next.toFixed(2))
-              }}
-              aria-label="Imaginary input value"
-            />
-            <span className="slice-slider-bounds"><span>{IMAGINARY_MIN}i</span><span>{IMAGINARY_MAX}i</span></span>
-          </label>
-          <label className="slice-control slice-number-control">
-            <span>Enter Im z</span>
-            <input
-              type="number"
-              min={IMAGINARY_MIN}
-              max={IMAGINARY_MAX}
-              step={SLICE_STEP}
-              value={imaginaryDraft}
-              onChange={(event) => setImaginaryDraft(event.target.value)}
-              onBlur={() => {
-                const value = Number(imaginaryDraft)
-                if (!Number.isFinite(value) || imaginaryDraft.trim() === '') {
-                  setImaginaryDraft(imaginaryInput.toFixed(2))
-                  return
-                }
-                const bounded = Math.min(IMAGINARY_MAX, Math.max(IMAGINARY_MIN, value))
-                const snapped = Number((IMAGINARY_MIN + Math.round((bounded - IMAGINARY_MIN) / SLICE_STEP) * SLICE_STEP).toFixed(2))
-                setImaginaryInput(snapped)
-                setImaginaryDraft(snapped.toFixed(2))
-              }}
-              aria-label="Type imaginary input value"
-            />
-          </label>
-        </div>
+        <div className="slice-brand"><span className="slice-brand-mark" aria-hidden="true">ℂ</span><div><p className="slice-eyebrow">Graphing</p><h1>Complex Function Visualizer</h1></div></div>
+        <div className="slice-header-status">3D slice view <span>•</span> Re z, Re f(z), Im f(z)</div>
       </header>
 
-      <section className="slice-workspace" aria-label="Complex function input slice visualization">
+      <section className="slice-workspace" aria-label="Complex function graphing workspace">
         <div className="slice-view-panel">
-          <div className="slice-view-heading">
-            <div><span className="slice-live-indicator" />3D slice <span className="slice-equation">{functionId === 'square' ? 'f(z) = z²' : functionId === 'exponential' ? 'f(z) = eᶻ' : 'f(z) = 1/z'}</span></div>
-            <span className="slice-domain">z = x + {imaginaryInput.toFixed(2)}i, x ∈ [{realMin}, {realMax}]</span>
+          <div className="slice-view-heading"><div><span className="slice-live-indicator" />Graph <span className="slice-equation">f(z) = {activeExpression}</span></div><span className="slice-domain">z = x + {imaginaryInput.toFixed(2)}i, x ∈ [{realMin}, {realMax}]</span></div>
+          <div className="slice-plot-controls">
+            <label className="slice-slider"><span>Fixed imaginary input <strong>{imaginaryInput.toFixed(2)}i</strong></span><input type="range" min={IMAGINARY_MIN} max={IMAGINARY_MAX} step={SLICE_STEP} value={imaginaryInput} onChange={(event) => { const next = Number(event.target.value); setImaginaryInput(next); setImaginaryDraft(next.toFixed(2)) }} aria-label="Imaginary input value" /><span className="slice-slider-bounds"><span>{IMAGINARY_MIN}i</span><span>{IMAGINARY_MAX}i</span></span></label>
+            <label className="slice-control slice-number-control"><span>Im z</span><input type="number" min={IMAGINARY_MIN} max={IMAGINARY_MAX} step={SLICE_STEP} value={imaginaryDraft} onChange={(event) => setImaginaryDraft(event.target.value)} onBlur={() => { const value = Number(imaginaryDraft); if (!Number.isFinite(value) || imaginaryDraft.trim() === '') { setImaginaryDraft(imaginaryInput.toFixed(2)); return }; const bounded = Math.min(IMAGINARY_MAX, Math.max(IMAGINARY_MIN, value)); const snapped = Number((IMAGINARY_MIN + Math.round((bounded - IMAGINARY_MIN) / SLICE_STEP) * SLICE_STEP).toFixed(2)); setImaginaryInput(snapped); setImaginaryDraft(snapped.toFixed(2)) }} aria-label="Type imaginary input value" /></label>
+            <button className={`slice-grid-toggle${showGrid ? ' is-active' : ''}`} type="button" aria-pressed={showGrid} onClick={() => setShowGrid((visible) => !visible)}>Grid {showGrid ? 'on' : 'off'}</button>
+            <button className={`slice-grid-toggle${showSurface ? ' is-active' : ''}`} type="button" aria-pressed={showSurface} onClick={() => setShowSurface((visible) => !visible)}>Surface {showSurface ? 'on' : 'off'}</button>
           </div>
-          <div className="slice-canvas-wrap">
-            <div ref={hostRef} className="slice-canvas" />
-            <div className="slice-interaction-hint">Drag to rotate <span>·</span> Scroll to zoom</div>
-          </div>
-          <div className="slice-view-footer">
-            <span>{result.samples.length} input samples</span>
-            <span>{invalidCount} invalid · {clippedCount} beyond ±{OUTPUT_LIMIT} display range</span>
-          </div>
+          <div className="slice-canvas-wrap"><div ref={hostRef} className="slice-canvas" /><div className="slice-interaction-hint">Drag to rotate <span>·</span> Scroll to zoom</div></div>
+          <div className="slice-view-footer"><span>{result.samples.length} input samples · {invalidCount} invalid</span><span>{clippedCount} beyond ±{OUTPUT_LIMIT} display range</span></div>
         </div>
         <aside className="slice-inspector">
-          <section className="slice-inspector-section">
-            <p className="slice-eyebrow">Input slice</p>
-            <h2>Hold Im z constant</h2>
-            <p className="slice-description">The slider selects one line at fixed Im z. The translucent sheet sweeps those curves across Im z ∈ [{IMAGINARY_MIN}, {IMAGINARY_MAX}].</p>
-            <p className="slice-description">The sheet is clipped to the displayed output bounds, Re f(z) and Im f(z) ∈ [−{OUTPUT_LIMIT}, {OUTPUT_LIMIT}].</p>
-            <div className="slice-mapping-row"><span>Horizontal axis</span><code>Re z = x</code></div>
-            <div className="slice-mapping-row"><span>Second axis</span><code>Re f(z)</code></div>
-            <div className="slice-mapping-row"><span>Third axis</span><code>Im f(z)</code></div>
-            <div className="slice-bounds-heading">Real input bounds</div>
-            <div className="slice-bound-controls">
-              <label>
-                <span>Minimum</span>
-                <input
-                  type="number"
-                  min={-INPUT_BOUND_LIMIT}
-                  max={INPUT_BOUND_LIMIT}
-                  step={SLICE_STEP}
-                  value={realMinDraft}
-                  onChange={(event) => setRealMinDraft(event.target.value)}
-                  onBlur={commitRealBounds}
-                  aria-label="Real input minimum bound"
-                />
-              </label>
-              <label>
-                <span>Maximum</span>
-                <input
-                  type="number"
-                  min={-INPUT_BOUND_LIMIT}
-                  max={INPUT_BOUND_LIMIT}
-                  step={SLICE_STEP}
-                  value={realMaxDraft}
-                  onChange={(event) => setRealMaxDraft(event.target.value)}
-                  onBlur={commitRealBounds}
-                  aria-label="Real input maximum bound"
-                />
-              </label>
-            </div>
-            {boundsError && <p className="slice-bounds-error" role="alert">{boundsError}</p>}
+          <section className="slice-inspector-section slice-expression-section">
+            <p className="slice-eyebrow">Expressions</p>
+            <label className="slice-expression-label" htmlFor="complex-expression">Enter a complex function</label>
+            <input id="complex-expression" className="slice-expression-input" value={expressionDraft} onChange={(event) => selectExpression(event.target.value)} aria-describedby={expressionError ? 'expression-error' : undefined} aria-invalid={Boolean(expressionError)} spellCheck={false} autoComplete="off" />
+            {expressionError && <p id="expression-error" className="slice-expression-error" role="alert">{expressionError} Showing f(z) = {activeExpression}.</p>}
           </section>
-          <div className="slice-note"><span aria-hidden="true">i</span><p>This is a 3D view of a 1D slice of the input-output graph in four real coordinates.</p></div>
+          <section className="slice-inspector-section slice-details-section">
+            <p className="slice-eyebrow">Input slice</p>
+            <p className="slice-description">The slider selects one curve. The translucent surface sweeps those curves across Im z ∈ [{IMAGINARY_MIN}, {IMAGINARY_MAX}]. Surface output is clipped to ±{OUTPUT_LIMIT} on both output axes.</p>
+            <div className="slice-mapping-row"><span>Horizontal axis</span><code>Re z = x</code></div><div className="slice-mapping-row"><span>Second axis</span><code>Re f(z)</code></div><div className="slice-mapping-row"><span>Third axis</span><code>Im f(z)</code></div>
+            <div className="slice-bounds-heading">Real input bounds</div>
+            <div className="slice-bound-controls"><label><span>Minimum</span><input type="number" min={-INPUT_BOUND_LIMIT} max={INPUT_BOUND_LIMIT} step={SLICE_STEP} value={realMinDraft} onChange={(event) => setRealMinDraft(event.target.value)} onBlur={commitRealBounds} aria-label="Real input minimum bound" /></label><label><span>Maximum</span><input type="number" min={-INPUT_BOUND_LIMIT} max={INPUT_BOUND_LIMIT} step={SLICE_STEP} value={realMaxDraft} onChange={(event) => setRealMaxDraft(event.target.value)} onBlur={commitRealBounds} aria-label="Real input maximum bound" /></label></div>
+            {boundsError && <p className="slice-bounds-error" role="alert">{boundsError}</p>}
+            <div className="slice-note"><span aria-hidden="true">i</span><p>This 3D view shows a 1D slice of the four-coordinate input-output graph.</p></div>
+          </section>
         </aside>
       </section>
     </main>
