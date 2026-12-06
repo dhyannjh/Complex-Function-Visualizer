@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import {
   AmbientLight,
   AxesHelper,
@@ -15,7 +15,7 @@ import {
   WebGLRenderer,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { exponential, reciprocal, square } from '../../math/ComplexFunctions.ts'
+import type { ComplexFunction } from '../../math/ComplexSampler.ts'
 import { sampleComplexFunction, type ComplexRegion } from '../../math/ComplexSampler.ts'
 import {
   createSurfaceGeometry,
@@ -23,44 +23,28 @@ import {
   SURFACE_HEIGHT_SCALE,
 } from './surfaceGeometry.ts'
 import { createOrientationGizmo, createPlotMarkers, syncOrientationCamera } from './sceneGuides.ts'
-import './ComplexSurfaceView.css'
 
 const DOMAIN: ComplexRegion = {
   real: { min: -2, max: 2 },
   imaginary: { min: -2, max: 2 },
 }
 
-const DEMOS = [
-  { id: 'square', label: 'z²', description: 'f(z) = z²', evaluate: square },
-  { id: 'exponential', label: 'eᶻ', description: 'f(z) = eᶻ', evaluate: exponential },
-  { id: 'reciprocal', label: '1/z', description: 'f(z) = 1/z', evaluate: reciprocal },
-] as const
-
-const INITIAL_DENSITY = 20
-const MIN_DENSITY = 5
-const MAX_DENSITY = 40
-
-interface SurfaceStats {
-  pointCount: number
-  invalidSamples: number
-  clippedSamples: number
-}
-
 function disposeMaterials(material: Material | Material[]): void {
   for (const item of Array.isArray(material) ? material : [material]) item.dispose()
 }
 
-export default function ComplexSurfaceView() {
+interface ComplexSurfaceViewProps {
+  fn: ComplexFunction
+  samplesPerUnit: number
+}
+
+export default function ComplexSurfaceView({ fn, samplesPerUnit }: ComplexSurfaceViewProps) {
   const hostRef = useRef<HTMLDivElement>(null)
   const surfaceRef = useRef<Mesh | null>(null)
-  const [demoId, setDemoId] = useState<(typeof DEMOS)[number]['id']>('square')
-  const [samplesPerUnit, setSamplesPerUnit] = useState(INITIAL_DENSITY)
-  const [stats, setStats] = useState<SurfaceStats | null>(null)
-  const demo = DEMOS.find((candidate) => candidate.id === demoId) ?? DEMOS[0]
 
   const grid = useMemo(
-    () => sampleComplexFunction(demo.evaluate, DOMAIN, samplesPerUnit),
-    [demo, samplesPerUnit],
+    () => sampleComplexFunction(fn, DOMAIN, samplesPerUnit),
+    [fn, samplesPerUnit],
   )
 
   useEffect(() => {
@@ -214,95 +198,7 @@ export default function ComplexSurfaceView() {
     const previousGeometry = surface.geometry
     surface.geometry = result.geometry
     previousGeometry.dispose()
-    setStats({
-      pointCount: grid.realPointCount * grid.imaginaryPointCount,
-      invalidSamples: result.invalidSamples,
-      clippedSamples: result.clippedSamples,
-    })
   }, [grid])
 
-  return (
-    <main className="cv3d-app">
-      <header className="cv3d-header">
-        <div className="cv3d-brand">
-          <div className="cv3d-brand-mark" aria-hidden="true">ℂ</div>
-          <div>
-            <p className="cv3d-eyebrow">Interactive mathematics</p>
-            <h1>Complex Function Visualizer</h1>
-          </div>
-        </div>
-        <div className="cv3d-controls">
-          <label className="cv3d-control">
-            <span>Function</span>
-            <select value={demoId} onChange={(event) => setDemoId(event.target.value as typeof demoId)}>
-              {DEMOS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-            </select>
-          </label>
-          <label className="cv3d-control cv3d-density">
-            <span>Sampling density <strong>{samplesPerUnit} / unit</strong></span>
-            <input
-              type="range"
-              min={MIN_DENSITY}
-              max={MAX_DENSITY}
-              step="5"
-              value={samplesPerUnit}
-              onChange={(event) => setSamplesPerUnit(Number(event.target.value))}
-            />
-          </label>
-        </div>
-      </header>
-
-      <section className="cv3d-workspace" aria-label="Complex function 3D visualization">
-        <div className="cv3d-view-panel">
-          <div className="cv3d-view-heading">
-            <div>
-              <span className="cv3d-live-indicator" />
-              <span>3D surface</span>
-              <span className="cv3d-equation">{demo.description}</span>
-            </div>
-            <span className="cv3d-domain">z ∈ [-2, 2] + i[-2, 2]</span>
-          </div>
-          <div className="cv3d-canvas-wrap">
-            <div ref={hostRef} className="cv3d-canvas" />
-            <div className="cv3d-interaction-hint">Drag to rotate <span>·</span> Scroll to zoom</div>
-          </div>
-          <div className="cv3d-view-footer">
-            <span>{stats ? `${stats.pointCount.toLocaleString()} samples` : 'Preparing samples…'}</span>
-            <span>Height display capped at |f(z)| = {DISPLAY_MAGNITUDE_LIMIT}</span>
-          </div>
-        </div>
-
-        <aside className="cv3d-inspector">
-          <div className="cv3d-inspector-section">
-            <p className="cv3d-eyebrow">Visual encoding</p>
-            <h2>Four real values, one view</h2>
-            <p className="cv3d-description">
-              The input complex number sets the horizontal position. Output magnitude sets height;
-              output phase sets color.
-            </p>
-            <div className="cv3d-mapping-row"><span className="cv3d-mapping-dot dot-position" />Input position <code>(Re z, Im z)</code></div>
-            <div className="cv3d-mapping-row"><span className="cv3d-mapping-dot dot-height" />Surface height <code>|f(z)|</code></div>
-            <div className="cv3d-mapping-row"><span className="cv3d-mapping-dot dot-phase" />Surface color <code>arg(f(z))</code></div>
-            <div className="cv3d-phase-legend" aria-label="Phase color legend">
-              <div className="cv3d-phase-gradient" />
-              <div><span>−π</span><span>0</span><span>π</span></div>
-            </div>
-            <p className="cv3d-legend-note">Phase is undefined at zero output; zero is shown in neutral gray.</p>
-          </div>
-
-          <div className="cv3d-inspector-section cv3d-readout">
-            <p className="cv3d-eyebrow">Sampling readout</p>
-            <div className="cv3d-stat-row"><span>Grid</span><strong>{grid.realPointCount} × {grid.imaginaryPointCount}</strong></div>
-            <div className="cv3d-stat-row"><span>Invalid points</span><strong>{stats?.invalidSamples ?? '—'}</strong></div>
-            <div className="cv3d-stat-row"><span>Height-capped points</span><strong>{stats?.clippedSamples ?? '—'}</strong></div>
-          </div>
-
-          <div className="cv3d-note">
-            <span aria-hidden="true">i</span>
-            <p>This is a magnitude-and-phase encoding of a complex function, not a literal 4D projection.</p>
-          </div>
-        </aside>
-      </section>
-    </main>
-  )
+  return <div ref={hostRef} className="visualization-canvas cv3d-canvas" aria-label="Magnitude and phase visualization" />
 }

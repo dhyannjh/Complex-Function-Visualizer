@@ -1,60 +1,65 @@
 # Complex Function Visualizer
 
-An interactive project for exploring complex-valued functions through mathematical computation and 3D visualization. The project currently includes a slice-based visualizer and a standalone expression parser playground.
-<img width="1842" height="890" alt="Screenshot 2026-12-05 155057" src="https://github.com/user-attachments/assets/2b7977b4-eb97-4db8-91e8-1c92b715d9df" />
+An interactive TypeScript app for exploring complex functions with two complementary 3D views. Type a supported expression once, then switch between a fixed-imaginary-input slice and a magnitude-and-phase surface.
 
-## Project goal
+## Features
 
-The final goal is **a downloadable desktop app that allows people to solve and evaluate complex problems and visualize complex functions in multiple different graphing techniques.**
+- Enter complex expressions in the app, such as `z^2 + 1`, `sin(z) + 2i`, `exp(i*pi)`, or `sqrt(z) / (z - 1)`.
+- Switch between the **4D slice** and **Magnitude & phase** views with the view selector. Both views plot the same last-valid expression.
+- Keep the expression, graph controls, and layout in one shared workspace while changing the 3D view.
+- Use the `Im z` slider and numeric field to choose a slice in the 4D view. Set the real input range, initially `[-10, 10]`.
+- Show or hide the 4D view's sparse reference grid and swept surface.
+- Set the magnitude-and-phase view's sampling density from 5 to 40 samples per unit.
+- See parser errors in the app. An invalid draft leaves the last valid plot visible.
+- Handle singularities and invalid samples without stopping the rest of the plot.
 
-## Current features
+## Visualization views
 
-- Explore `z²`, `eᶻ`, and `1/z` in an interactive 3D slice view.
-- Hold the imaginary input constant and move through its range from `-20` to `20` with a slider or numeric input.
-- Set the real-input bounds; the initial range is `[-10, 10]`.
-- Read the plotted coordinates as `(Re z, Re f(z), Im f(z))`.
-- See the family of slices as a translucent swept surface. The displayed output window is `[-10, 10]` on each output axis, so the swept surface is clipped to that window.
-- Use phase-based coloring on the current slice and identify undefined points where a function has a singularity.
-- Parse and evaluate complex expressions in a terminal playground, independently from the visualizer UI.
+### 4D slice
+
+A complex function maps `z = x + iy` to `f(z) = u + iv`. The view fixes `y = Im z`, varies `x`, and plots each sample at `(x, u, v)`, or `(Re z, Re f(z), Im f(z))`. The translucent swept surface shows the family of curves across `Im z ∈ [-20, 20]`. Its output components are clipped to `[-10, 10]`.
+
+This is a projection of slices of the four-real-coordinate graph `(x, y, u, v)`, not a literal 4D graph. Different inputs can overlap in the 3D projection.
+
+### Magnitude & phase
+
+The input `(Re z, Im z)` sets the horizontal position. Output magnitude sets surface height, capped at `8`; output phase `arg(f(z))` sets color. This view samples the input region `[-2, 2] + i[-2, 2]`.
+
+The imaginary-input slider, real bounds, grid toggle, and sweep toggle apply to the 4D slice. Sampling density applies to the magnitude-and-phase surface. Controls that do not apply to the selected view stay visible but are disabled.
+
+## Expression syntax
+
+The parser supports arithmetic (`+`, `-`, `*`, `/`, `^`), parentheses, unary signs, and implicit multiplication such as `2z`.
+
+Available constants and functions:
+
+```text
+z, i, pi, e
+sin, cos, tan, sinh, cosh, tanh
+asin, acos, atan, exp, ln, log, sqrt
+abs, arg, conj
+```
+
+Powers and relevant functions use principal complex branches. Domain errors such as division by zero and `arg(0)` are treated as invalid plot samples.
 
 ## Run locally
 
-Install the dependencies:
+Install dependencies and start the development server:
 
 ```bash
 npm install
-```
-
-Start the development server:
-
-```bash
 npm run dev
 ```
 
-Vite prints a local URL in the terminal. Open it in a browser to use the visualizer.
+Open the local URL printed by Vite, usually `http://localhost:5173`.
 
-## Try the expression parser
-
-Run the interactive parser playground:
+Try the parser independently in a terminal:
 
 ```bash
 npm run parser:try
 ```
 
-Enter a function expression, then the real and imaginary parts of an input `z`. Type `new` to enter another expression or `q` to quit.
-
-Examples:
-
-```text
-z^2 + 1
-sin(z) + 2i
-exp(i*pi)
-sqrt(z) / (z - 1)
-```
-
-The parser supports arithmetic (`+`, `-`, `*`, `/`, `^`), parentheses, unary signs, and implicit multiplication such as `2z`. Available names include `z`, `i`, `pi`, `e`, `sin`, `cos`, `tan`, `sinh`, `cosh`, `tanh`, `asin`, `acos`, `atan`, `exp`, `ln`, `log`, `sqrt`, `abs`, `arg`, and `conj`.
-
-Non-integer powers and inverse functions use principal complex branches. `arg(z)` is undefined at zero; division by zero and other function-domain errors are reported by the playground.
+Enter an expression and then real and imaginary parts for `z`. Type `new` to try another expression or `q` to quit.
 
 ## Project checks
 
@@ -64,13 +69,7 @@ npm run lint
 npm run build
 ```
 
-The test command runs the existing math tests, advanced function tests, and parser tests in separate labeled groups.
-
-## How the slice view maps the graph
-
-A complex function has input `z = x + iy` and output `f(z) = u + iv`. The current slice fixes `y` and varies `x`, displaying each sample at `(x, u, v)`. Moving the imaginary-input slider selects another curve. The translucent surface sweeps those curves across the configured imaginary-input range, while the output axes remain bounded to `[-10, 10]`.
-
-This is a 3D projection of slices of the four-real-coordinate graph `(x, y, u, v)`, not a literal display of all four coordinates at once.
+The test runner groups the math, advanced-function, parser, and slice-visualization tests.
 
 ## Tech stack
 
@@ -83,10 +82,20 @@ This is a 3D projection of slices of the four-real-coordinate graph `(x, y, u, v
 
 ```text
 src/
-  4D Slice Visualization/   Active 3D slice view and geometry
+  4D Slice Visualization/   Slice curve and swept-surface geometry
   math/                     Complex numbers, functions, and sampling
   parser/                   Tokenizer, expression parser, tests, and CLI
-  visualization/3d/         Earlier magnitude-and-phase surface view
+  visualization/3d/         Magnitude-and-phase surface and scene guides
 scripts/
   run-tests.mjs             Labeled test-suite runner
 ```
+
+## Portfolio roadmap ideas
+
+These are possible next steps; they are not part of the current implementation.
+
+1. **Publish a polished demo.** Add current screenshots or a short recording, host the web app, and include a few example expressions with short explanations.
+2. **Make results easier to reproduce.** Add shareable URLs or saved presets for an expression, view, bounds, slice position, and sampling density.
+3. **Show engineering quality.** Add a continuous-integration workflow that runs tests, lint, and build on each change, and expand focused tests around view behavior and edge cases.
+4. **Package the desktop app.** Once the web experience is stable, choose a desktop wrapper and provide a signed installer plus clear release instructions.
+5. **Add a distinctive math feature.** Adaptive sampling near singularities or branch cuts, contour overlays, or an interactive point readout would demonstrate both mathematical care and product thinking.
