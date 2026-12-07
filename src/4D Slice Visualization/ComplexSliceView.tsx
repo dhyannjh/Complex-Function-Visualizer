@@ -14,12 +14,14 @@ import {
   PerspectiveCamera,
   Scene,
   SRGBColorSpace,
+  SphereGeometry,
   Sprite,
   SpriteMaterial,
   Vector3,
   WebGLRenderer,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import type { Complex } from '../math/Complex.ts'
 import type { ComplexFunction } from '../math/ComplexSampler.ts'
 import { createSliceGeometry, createSweptSurfaceGeometry } from './sliceGeometry.ts'
 
@@ -127,12 +129,15 @@ interface ComplexSliceViewProps {
   imaginaryInput: number
   showGrid: boolean
   showSurface: boolean
+  evaluationPoint: Complex | null
+  evaluationOutput: Complex | null
 }
 
-export default function ComplexSliceView({ fn, realMin, realMax, imaginaryInput, showGrid, showSurface }: ComplexSliceViewProps) {
+export default function ComplexSliceView({ fn, realMin, realMax, imaginaryInput, showGrid, showSurface, evaluationPoint, evaluationOutput }: ComplexSliceViewProps) {
   const hostRef = useRef<HTMLDivElement>(null)
   const lineRef = useRef<LineSegments | null>(null)
   const surfaceRef = useRef<Mesh | null>(null)
+  const evaluationMarkerRef = useRef<Mesh | null>(null)
   const sceneRef = useRef<Scene | null>(null)
   const cameraRef = useRef<PerspectiveCamera | null>(null)
   const controlsRef = useRef<OrbitControls | null>(null)
@@ -197,6 +202,14 @@ export default function ComplexSliceView({ fn, realMin, realMax, imaginaryInput,
     plot.renderOrder = 2
     lineRef.current = plot
     scene.add(plot)
+    const evaluationMarker = new Mesh(
+      new SphereGeometry(0.13, 16, 12),
+      new MeshBasicMaterial({ color: '#f04444', depthTest: false }),
+    )
+    evaluationMarker.visible = false
+    evaluationMarker.renderOrder = 5
+    evaluationMarkerRef.current = evaluationMarker
+    scene.add(evaluationMarker)
 
     const resizeObserver = new ResizeObserver(() => {
       const width = Math.max(host.clientWidth, 1)
@@ -216,6 +229,7 @@ export default function ComplexSliceView({ fn, realMin, realMax, imaginaryInput,
       resizeObserver.disconnect()
       controls.dispose()
       scene.remove(plot)
+      scene.remove(evaluationMarker)
       scene.remove(surface)
       scene.remove(guides.group)
       guides.dispose()
@@ -226,12 +240,16 @@ export default function ComplexSliceView({ fn, realMin, realMax, imaginaryInput,
       guideBoundsRef.current = null
       plot.geometry.dispose()
       plotMaterial.dispose()
+      evaluationMarker.geometry.dispose()
+      if (Array.isArray(evaluationMarker.material)) evaluationMarker.material.forEach((material) => material.dispose())
+      else evaluationMarker.material.dispose()
       surface.geometry.dispose()
       surfaceMaterial.dispose()
       renderer.dispose()
       renderer.domElement.remove()
       lineRef.current = null
       surfaceRef.current = null
+      evaluationMarkerRef.current = null
     }
     // The scene is created once; the sampled line is replaced by the effect below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -288,6 +306,21 @@ export default function ComplexSliceView({ fn, realMin, realMax, imaginaryInput,
   useEffect(() => {
     if (surfaceRef.current) surfaceRef.current.visible = showSurface
   }, [showSurface])
+
+  useEffect(() => {
+    const marker = evaluationMarkerRef.current
+    if (!marker) return
+    if (!evaluationPoint || !evaluationOutput) {
+      marker.visible = false
+      return
+    }
+    marker.position.set(
+      evaluationPoint.real,
+      evaluationOutput.real,
+      evaluationOutput.imaginary,
+    )
+    marker.visible = true
+  }, [evaluationPoint, evaluationOutput, realMin, realMax])
 
   return <div ref={hostRef} className="visualization-canvas slice-canvas" aria-label="4D slice visualization" />
 }

@@ -7,15 +7,18 @@ import {
   DoubleSide,
   GridHelper,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   Material,
   PerspectiveCamera,
   Scene,
   SRGBColorSpace,
+  SphereGeometry,
   WebGLRenderer,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { ComplexFunction } from '../../math/ComplexSampler.ts'
+import type { Complex } from '../../math/Complex.ts'
 import { sampleComplexFunction, type ComplexRegion } from '../../math/ComplexSampler.ts'
 import {
   createSurfaceGeometry,
@@ -36,11 +39,14 @@ function disposeMaterials(material: Material | Material[]): void {
 interface ComplexSurfaceViewProps {
   fn: ComplexFunction
   samplesPerUnit: number
+  evaluationPoint: Complex | null
+  evaluationOutput: Complex | null
 }
 
-export default function ComplexSurfaceView({ fn, samplesPerUnit }: ComplexSurfaceViewProps) {
+export default function ComplexSurfaceView({ fn, samplesPerUnit, evaluationPoint, evaluationOutput }: ComplexSurfaceViewProps) {
   const hostRef = useRef<HTMLDivElement>(null)
   const surfaceRef = useRef<Mesh | null>(null)
+  const evaluationMarkerRef = useRef<Mesh | null>(null)
 
   const grid = useMemo(
     () => sampleComplexFunction(fn, DOMAIN, samplesPerUnit),
@@ -130,6 +136,14 @@ export default function ComplexSurfaceView({ fn, samplesPerUnit }: ComplexSurfac
     const surface = new Mesh(createSurfaceGeometry(grid).geometry, material)
     surfaceRef.current = surface
     scene.add(surface)
+    const evaluationMarker = new Mesh(
+      new SphereGeometry(0.075, 16, 12),
+      new MeshBasicMaterial({ color: '#f04444', depthTest: false }),
+    )
+    evaluationMarker.visible = false
+    evaluationMarker.renderOrder = 5
+    evaluationMarkerRef.current = evaluationMarker
+    scene.add(evaluationMarker)
 
     const orientation = createOrientationGizmo()
 
@@ -169,6 +183,7 @@ export default function ComplexSurfaceView({ fn, samplesPerUnit }: ComplexSurfac
       resizeObserver.disconnect()
       controls.dispose()
       scene.remove(surface)
+      scene.remove(evaluationMarker)
       scene.remove(plotMarkers.group)
       plotMarkers.dispose()
       orientation.dispose()
@@ -182,9 +197,13 @@ export default function ComplexSurfaceView({ fn, samplesPerUnit }: ComplexSurfac
       imaginaryHeightGrid.material.dispose()
       surface.geometry.dispose()
       material.dispose()
+      evaluationMarker.geometry.dispose()
+      if (Array.isArray(evaluationMarker.material)) evaluationMarker.material.forEach((markerMaterial) => markerMaterial.dispose())
+      else evaluationMarker.material.dispose()
       renderer.dispose()
       renderer.domElement.remove()
       surfaceRef.current = null
+      evaluationMarkerRef.current = null
     }
     // The scene and renderer are created once; grid changes replace geometry below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -199,6 +218,21 @@ export default function ComplexSurfaceView({ fn, samplesPerUnit }: ComplexSurfac
     surface.geometry = result.geometry
     previousGeometry.dispose()
   }, [grid])
+
+  useEffect(() => {
+    const marker = evaluationMarkerRef.current
+    if (!marker) return
+    if (!evaluationPoint || !evaluationOutput) {
+      marker.visible = false
+      return
+    }
+    marker.position.set(
+      evaluationPoint.real,
+      evaluationPoint.imaginary,
+      evaluationOutput.magnitude() * SURFACE_HEIGHT_SCALE,
+    )
+    marker.visible = true
+  }, [evaluationPoint, evaluationOutput])
 
   return <div ref={hostRef} className="visualization-canvas cv3d-canvas" aria-label="Magnitude and phase visualization" />
 }
