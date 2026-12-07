@@ -2,6 +2,11 @@
 
 An interactive TypeScript app for exploring complex functions with two complementary 3D views. Type a supported expression once, then switch between a fixed-imaginary-input slice and a magnitude-and-phase surface.
 
+
+| 4D Slice View | 3D Magnitude Phase View |
+| :---: | :---: |
+| <img width="1842" height="890" alt="Screenshot 2026-12-05 155057" src="https://github.com/user-attachments/assets/83871d61-2ba9-43b3-88cb-23eb399fc5c1" />| <img width="1832" height="895" alt="Screenshot 2026-12-06 191411" src="https://github.com/user-attachments/assets/a30669dc-a147-48ed-bfc0-8ffb3d17be5e" />|
+
 ## Features
 
 - Enter complex expressions in the app, such as `z^2 + 1`, `sin(z) + 2i`, `exp(i*pi)`, or `sqrt(z) / (z - 1)`.
