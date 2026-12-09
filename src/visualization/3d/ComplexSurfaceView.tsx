@@ -19,18 +19,14 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { ComplexFunction } from '../../math/ComplexSampler.ts'
 import type { Complex } from '../../math/Complex.ts'
-import { sampleComplexFunction, type ComplexRegion } from '../../math/ComplexSampler.ts'
+import { sampleComplexFunction } from '../../math/ComplexSampler.ts'
 import {
   createSurfaceGeometry,
   DISPLAY_MAGNITUDE_LIMIT,
+  MAGNITUDE_PHASE_DOMAIN,
   SURFACE_HEIGHT_SCALE,
 } from './surfaceGeometry.ts'
 import { createOrientationGizmo, createPlotMarkers, syncOrientationCamera } from './sceneGuides.ts'
-
-const DOMAIN: ComplexRegion = {
-  real: { min: -2, max: 2 },
-  imaginary: { min: -2, max: 2 },
-}
 
 function disposeMaterials(material: Material | Material[]): void {
   for (const item of Array.isArray(material) ? material : [material]) item.dispose()
@@ -49,7 +45,7 @@ export default function ComplexSurfaceView({ fn, samplesPerUnit, evaluationPoint
   const evaluationMarkerRef = useRef<Mesh | null>(null)
 
   const grid = useMemo(
-    () => sampleComplexFunction(fn, DOMAIN, samplesPerUnit),
+    () => sampleComplexFunction(fn, MAGNITUDE_PHASE_DOMAIN, samplesPerUnit),
     [fn, samplesPerUnit],
   )
 
@@ -229,7 +225,7 @@ export default function ComplexSurfaceView({ fn, samplesPerUnit, evaluationPoint
     marker.position.set(
       evaluationPoint.real,
       evaluationPoint.imaginary,
-      evaluationOutput.magnitude() * SURFACE_HEIGHT_SCALE,
+      Math.min(DISPLAY_MAGNITUDE_LIMIT, evaluationOutput.magnitude()) * SURFACE_HEIGHT_SCALE,
     )
     marker.visible = true
   }, [evaluationPoint, evaluationOutput])

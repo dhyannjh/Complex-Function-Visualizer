@@ -5,6 +5,7 @@ import type { ComplexFunction } from './math/ComplexSampler.ts'
 import { parseComplexFunction } from './parser/index.ts'
 import ComplexSliceView from './4D Slice Visualization/ComplexSliceView.tsx'
 import ComplexSurfaceView from './visualization/3d/ComplexSurfaceView.tsx'
+import { DISPLAY_MAGNITUDE_LIMIT, MAGNITUDE_PHASE_DOMAIN } from './visualization/3d/surfaceGeometry.ts'
 import './App.css'
 
 type VisualizationView = 'slice' | 'surface'
@@ -43,7 +44,12 @@ export default function App() {
   const [pointError, setPointError] = useState('')
   const imaginarySliderMin = Math.min(IMAGINARY_MIN, selectedPoint?.imaginary ?? IMAGINARY_MIN)
   const imaginarySliderMax = Math.max(IMAGINARY_MAX, selectedPoint?.imaginary ?? IMAGINARY_MAX)
-
+  const pointOutsideSurfaceWindow = Boolean(selectedPoint && (
+    selectedPoint.real < MAGNITUDE_PHASE_DOMAIN.real.min
+    || selectedPoint.real > MAGNITUDE_PHASE_DOMAIN.real.max
+    || selectedPoint.imaginary < MAGNITUDE_PHASE_DOMAIN.imaginary.min
+    || selectedPoint.imaginary > MAGNITUDE_PHASE_DOMAIN.imaginary.max
+  ))
   let evaluationOutput: Complex | null = null
   let evaluationError = ''
   if (selectedPoint) {
@@ -57,6 +63,7 @@ export default function App() {
       evaluationError = error instanceof Error ? error.message : 'Could not evaluate this point.'
     }
   }
+  const pointBeyondMagnitudeCap = Boolean(evaluationOutput && evaluationOutput.magnitude() > DISPLAY_MAGNITUDE_LIMIT)
 
   function updateExpression(value: string) {
     setExpression(value)
@@ -169,7 +176,13 @@ export default function App() {
               <button className="evaluate-button" type="submit">Evaluate</button>
               {pointError && <p className="error-message" role="alert">{pointError}</p>}
               {selectedPoint && <p className={`point-result${evaluationError ? ' has-error' : ''}`} role={evaluationError ? 'alert' : undefined}>{evaluationError ? `f(${formatComplex(selectedPoint)}) is undefined: ${evaluationError}` : `f(${formatComplex(selectedPoint)}) = ${formatComplex(evaluationOutput!)}`}</p>}
-              {selectedPoint && evaluationOutput && <p className="point-marker-note">Red dot uses the point’s actual coordinates; it may fall beyond the visible axis bounds.</p>}
+              {selectedPoint && evaluationOutput && <p className={`point-marker-note${view === 'surface' && pointOutsideSurfaceWindow ? ' is-warning' : ''}`} role={view === 'surface' && pointOutsideSurfaceWindow ? 'status' : undefined}>
+                {view === 'surface' && pointOutsideSurfaceWindow
+                  ? `Outside this view’s input window (Re z ${MAGNITUDE_PHASE_DOMAIN.real.min} to ${MAGNITUDE_PHASE_DOMAIN.real.max}, Im z ${MAGNITUDE_PHASE_DOMAIN.imaginary.min} to ${MAGNITUDE_PHASE_DOMAIN.imaginary.max}). The red dot stays at the actual input and may be offscreen.`
+                  : view === 'surface' && pointBeyondMagnitudeCap
+                    ? `Magnitude is above ${DISPLAY_MAGNITUDE_LIMIT}; the surface and red dot use the capped height.`
+                    : 'Red dot marks this input using its plotted output coordinates.'}
+              </p>}
             </form>
           </section>
           <section className="settings-section">

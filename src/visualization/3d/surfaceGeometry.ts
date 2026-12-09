@@ -1,9 +1,13 @@
 import { BufferAttribute, BufferGeometry, Float32BufferAttribute } from 'three'
-import type { ComplexSampleGrid } from '../../math/ComplexSampler.ts'
+import type { ComplexRegion, ComplexSampleGrid } from '../../math/ComplexSampler.ts'
 import { colorForComplexOutput } from './phaseColor.ts'
 
 export const DISPLAY_MAGNITUDE_LIMIT = 8
 export const SURFACE_HEIGHT_SCALE = 0.42
+export const MAGNITUDE_PHASE_DOMAIN: ComplexRegion = {
+  real: { min: -2, max: 2 },
+  imaginary: { min: -2, max: 2 },
+}
 
 export interface SurfaceGeometryResult {
   geometry: BufferGeometry
