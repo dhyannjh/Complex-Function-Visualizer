@@ -64,6 +64,8 @@ This is a static web app and does not need a server or database. The GitHub Acti
 
 To enable publishing, open the repository's **Settings → Pages** and set **Build and deployment → Source** to **GitHub Actions**. After the first successful workflow run, GitHub will show the public site URL in the Pages settings and in the deployment environment. For this repository it is expected to be `https://dhyannjh.github.io/Complex-Function-Visualizer/`.
 
+If the first deployment reports that the Pages site was not found, the workflow can initialize it with a fine-grained personal access token. Create a token limited to this repository with **Pages: Read and write**, then add it under **Settings → Secrets and variables → Actions** as `PAGES_DEPLOY_TOKEN`. Do not put the token in the code or share it in chat. The workflow uses it only in the Pages setup step.
+
 The workflow can also be started manually from the repository's **Actions** tab using **Build and deploy to GitHub Pages → Run workflow**.
 
 Try the parser independently in a terminal:
