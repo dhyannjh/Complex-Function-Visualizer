@@ -58,6 +58,14 @@ npm run dev
 
 Open the local URL printed by Vite, usually `http://localhost:5173`.
 
+## Publish a public web app
+
+This is a static web app and does not need a server or database. The GitHub Actions workflow in `.github/workflows/deploy.yml` runs lint, tests, and a production build, then publishes `dist` to GitHub Pages whenever changes are pushed to `main`.
+
+To enable publishing, open the repository's **Settings → Pages** and set **Build and deployment → Source** to **GitHub Actions**. After the first successful workflow run, GitHub will show the public site URL in the Pages settings and in the deployment environment. For this repository it is expected to be `https://dhyannjh.github.io/Complex-Function-Visualizer/`.
+
+The workflow can also be started manually from the repository's **Actions** tab using **Build and deploy to GitHub Pages → Run workflow**.
+
 Try the parser independently in a terminal:
 
 ```bash
